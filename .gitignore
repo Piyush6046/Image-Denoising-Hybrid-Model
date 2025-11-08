@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# Dataset
+dataset/
+*.png
+*.jpg
+*.jpeg
+
+# Models
+trained_models/*.h5
+trained_models/*.json
+
+# Uploads
+uploads/*
+!uploads/.gitkeep
+
+# Results
+test_results/
+static/results/*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Train Models - Image Denoising</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <i class="fas fa-image text-3xl text-indigo-600 mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">Image Denoising System</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <a href="/" class="text-gray-600 hover:text-indigo-600">Denoise</a>
+                    <a href="/train" class="text-indigo-600 font-semibold">Train Models</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h2 class="text-4xl font-bold text-gray-800 mb-4">Train Denoising Models</h2>
+            <p class="text-lg text-gray-600">Train Deep Learning and Hybrid models on your dataset</p>
+        </div>
+
+        <!-- Training Configuration -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+            <h3 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-cog text-indigo-500 mr-2"></i>
+                Training Configuration
+            </h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Select Model to Train</label>
+                    <select id="modelSelect" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                        <option value="deep_learning">Deep Learning (U-Net)</option>
+                        <option value="hybrid">Hybrid (FFT + Deep Learning)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Number of Epochs</label>
+                    <input type="number" id="epochs" value="30" min="1" max="100" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Noisy Images Directory</label>
+                    <input type="text" id="noisyDir" value="dataset/noisy" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                    <p class="text-xs text-gray-500 mt-1">Path to folder containing noisy images</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Clean Images Directory</label>
+                    <input type="text" id="cleanDir" value="dataset/original_png" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                    <p class="text-xs text-gray-500 mt-1">Path to folder containing clean images</p>
+                </div>
+            </div>
+
+            <div class="mt-6 bg-blue-50 border-l-4 border-blue-500 p-4">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <i class="fas fa-info-circle text-blue-500"></i>
+                    </div>
+                    <div class="ml-3">
+                        <h4 class="text-sm font-medium text-blue-800">Dataset Requirements</h4>
+                        <div class="mt-2 text-sm text-blue-700">
+                            <ul class="list-disc list-inside space-y-1">
+                                <li>Noisy and clean images should have matching filenames</li>
+                                <li>Images should be in PNG, JPG, or JPEG format</li>
+                                <li>Training will use up to 100 image pairs for faster processing</li>
+                                <li>FFT model doesn't require training - it's ready to use</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-center">
+                <button id="trainBtn" class="bg-indigo-600 text-white px-8 py-3 rounded-lg font-semibold hover:bg-indigo-700 transition flex items-center">
+                    <i class="fas fa-play mr-2"></i>
+                    Start Training
+                </button>
+            </div>
+        </div>
+
+        <!-- Training Progress -->
+        <div id="trainingProgress" class="hidden bg-white rounded-lg shadow-md p-6 mb-8">
+            <h3 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-chart-line text-green-500 mr-2"></i>
+                Training Progress
+            </h3>
+
+            <div class="text-center mb-6">
+                <div class="loader mx-auto mb-4"></div>
+                <p class="text-lg text-gray-600">Training in progress...</p>
+                <p class="text-sm text-gray-500 mt-2">This may take several minutes depending on your dataset size</p>
+            </div>
+
+            <div class="bg-gray-100 rounded-lg p-4">
+                <div id="trainingLog" class="font-mono text-sm text-gray-700 max-h-64 overflow-y-auto">
+                    <!-- Training logs will appear here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Training Results -->
+        <div id="trainingResults" class="hidden">
+            <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+                <h3 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fas fa-check-circle text-green-500 mr-2"></i>
+                    Training Completed Successfully!
+                </h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-gradient-to-br from-green-400 to-green-600 text-white p-6 rounded-lg">
+                        <div class="text-sm opacity-90 mb-1">Total Epochs</div>
+                        <div class="text-3xl font-bold" id="totalEpochs">-</div>
+                    </div>
+                    <div class="bg-gradient-to-br from-blue-400 to-blue-600 text-white p-6 rounded-lg">
+                        <div class="text-sm opacity-90 mb-1">Final Loss</div>
+                        <div class="text-3xl font-bold" id="finalLoss">-</div>
+                    </div>
+                    <div class="bg-gradient-to-br from-purple-400 to-purple-600 text-white p-6 rounded-lg">
+                        <div class="text-sm opacity-90 mb-1">Final Val Loss</div>
+                        <div class="text-3xl font-bold" id="finalValLoss">-</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h4 class="font-semibold mb-3">Training & Validation Loss</h4>
+                        <canvas id="lossChart"></canvas>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold mb-3">Mean Absolute Error</h4>
+                        <canvas id="maeChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="mt-6 text-center">
+                    <a href="/" class="inline-block bg-indigo-600 text-white px-8 py-3 rounded-lg font-semibold hover:bg-indigo-700 transition">
+                        <i class="fas fa-arrow-left mr-2"></i>
+                        Go to Denoising
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Start Guide -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-book text-yellow-500 mr-2"></i>
+                Quick Start Guide
+            </h3>
+            
+            <div class="space-y-4">
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 w-8 h-8 bg-indigo-600 text-white rounded-full flex items-center justify-center font-bold mr-4">1</div>
+                    <div>
+                        <h4 class="font-semibold">Prepare Your Dataset</h4>
+                        <p class="text-gray-600">Create two folders: one with noisy images and one with corresponding clean images. Make sure filenames match.</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 w-8 h-8 bg-indigo-600 text-white rounded-full flex items-center justify-center font-bold mr-4">2</div>
+                    <div>
+                        <h4 class="font-semibold">Configure Training</h4>
+                        <p class="text-gray-600">Enter the paths to your dataset folders and choose the number of epochs (30-50 recommended).</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 w-8 h-8 bg-indigo-600 text-white rounded-full flex items-center justify-center font-bold mr-4">3</div>
+                    <div>
+                        <h4 class="font-semibold">Start Training</h4>
+                        <p class="text-gray-600">Click "Start Training" and wait for the process to complete. The model will be saved automatically.</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 w-8 h-8 bg-indigo-600 text-white rounded-full flex items-center justify-center font-bold mr-4">4</div>
+                    <div>
+                        <h4 class="font-semibold">Test Your Model</h4>
+                        <p class="text-gray-600">Once training is complete, go to the Denoise page to test your trained model on new images.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let lossChart = null;
+        let maeChart = null;
+
+        document.getElementById('trainBtn').addEventListener('click', function() {
+            const model = document.getElementById('modelSelect').value;
+            const epochs = document.getElementById('epochs').value;
+            const noisyDir = document.getElementById('noisyDir').value;
+            const cleanDir = document.getElementById('cleanDir').value;
+
+            const formData = new FormData();
+            formData.append('model', model);
+            formData.append('epochs', epochs);
+            formData.append('noisy_dir', noisyDir);
+            formData.append('clean_dir', cleanDir);
+
+            document.getElementById('trainingProgress').classList.remove('hidden');
+            document.getElementById('trainingResults').classList.add('hidden');
+            
+            const trainingLog = document.getElementById('trainingLog');
+            trainingLog.innerHTML = 'Starting training...\n';
+
+            fetch('/api/train', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert('Error: ' + data.error);
+                    document.getElementById('trainingProgress').classList.add('hidden');
+                    return;
+                }
+
+                trainingLog.innerHTML += 'Training completed successfully!\n';
+                trainingLog.innerHTML += JSON.stringify(data.message, null, 2);
+
+                // Display results
+                if (data.history) {
+                    displayTrainingResults(data.history);
+                }
+            })
+            .catch(err => {
+                alert('Error: ' + err.message);
+                document.getElementById('trainingProgress').classList.add('hidden');
+            });
+        });
+
+        function displayTrainingResults(history) {
+            document.getElementById('trainingProgress').classList.add('hidden');
+            document.getElementById('trainingResults').classList.remove('hidden');
+
+            // Update metrics
+            const epochs = history.loss ? history.loss.length : history.epochs || 0;
+            document.getElementById('totalEpochs').textContent = epochs;
+            
+            if (history.loss && history.loss.length > 0) {
+                document.getElementById('finalLoss').textContent = history.loss[history.loss.length - 1].toFixed(4);
+            }
+            
+            if (history.val_loss && history.val_loss.length > 0) {
+                document.getElementById('finalValLoss').textContent = history.val_loss[history.val_loss.length - 1].toFixed(4);
+            }
+
+            // Create charts
+            if (history.loss && history.val_loss) {
+                createLossChart(history.loss, history.val_loss);
+            }
+            
+            if (history.mae && history.val_mae) {
+                createMAEChart(history.mae, history.val_mae);
+            }
+        }
+
+        function createLossChart(loss, valLoss) {
+            const ctx = document.getElementById('lossChart').getContext('2d');
+            
+            if (lossChart) {
+                lossChart.destroy();
+            }
+
+            lossChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: loss.length}, (_, i) => i + 1),
+                    datasets: [
+                        {
+                            label: 'Training Loss',
+                            data: loss,
+                            borderColor: 'rgb(59, 130, 246)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Validation Loss',
+                            data: valLoss,
+                            borderColor: 'rgb(239, 68, 68)',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function createMAEChart(mae, valMAE) {
+            const ctx = document.getElementById('maeChart').getContext('2d');
+            
+            if (maeChart) {
+                maeChart.destroy();
+            }
+
+            maeChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: mae.length}, (_, i) => i + 1),
+                    datasets: [
+                        {
+                            label: 'Training MAE',
+                            data: mae,
+                            borderColor: 'rgb(16, 185, 129)',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Validation MAE',
+                            data: valMAE,
+                            borderColor: 'rgb(168, 85, 247)',
+                            backgroundColor: 'rgba(168, 85, 247, 0.1)',
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
